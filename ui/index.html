@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ICO Crowdsale dApp</title>
+  <script src="https://cdn.jsdelivr.net/npm/ethers@5.7.2/dist/ethers.umd.min.js"></script>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #17202a;
+      --muted: #5f6b7a;
+      --line: #d9e0e8;
+      --panel: #ffffff;
+      --bg: #f6f8fb;
+      --accent: #0f766e;
+      --accent-dark: #115e59;
+      --warn: #b45309;
+      --ok: #15803d;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: Arial, Helvetica, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+    }
+
+    header {
+      padding: 28px min(5vw, 56px) 18px;
+      border-bottom: 1px solid var(--line);
+      background: #ffffff;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: clamp(28px, 4vw, 44px);
+      line-height: 1.05;
+      letter-spacing: 0;
+    }
+
+    header p {
+      margin: 0;
+      max-width: 760px;
+      color: var(--muted);
+      line-height: 1.55;
+    }
+
+    main {
+      width: min(1120px, calc(100% - 32px));
+      margin: 24px auto 44px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+    }
+
+    section {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 18px;
+    }
+
+    .wide {
+      grid-column: 1 / -1;
+    }
+
+    h2 {
+      margin: 0 0 14px;
+      font-size: 18px;
+      letter-spacing: 0;
+    }
+
+    label {
+      display: block;
+      margin: 12px 0 6px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    input {
+      width: 100%;
+      min-height: 42px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 10px 12px;
+      font: inherit;
+      color: var(--ink);
+      background: #fbfdff;
+    }
+
+    button {
+      min-height: 42px;
+      border: 0;
+      border-radius: 6px;
+      padding: 10px 14px;
+      font: inherit;
+      font-weight: 700;
+      color: #ffffff;
+      background: var(--accent);
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: var(--accent-dark);
+    }
+
+    .row {
+      display: flex;
+      gap: 10px;
+      align-items: end;
+      flex-wrap: wrap;
+    }
+
+    .row > div {
+      flex: 1 1 220px;
+    }
+
+    .secondary {
+      background: #334155;
+    }
+
+    .secondary:hover {
+      background: #1f2937;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .stat {
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 12px;
+      min-height: 84px;
+      background: #fbfdff;
+    }
+
+    .stat span {
+      display: block;
+      color: var(--muted);
+      font-size: 12px;
+      margin-bottom: 8px;
+    }
+
+    .stat strong {
+      display: block;
+      overflow-wrap: anywhere;
+      font-size: 15px;
+      line-height: 1.35;
+    }
+
+    #log {
+      min-height: 160px;
+      max-height: 320px;
+      overflow: auto;
+      margin: 0;
+      padding: 14px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: #101820;
+      color: #d6f3e7;
+      font: 13px/1.5 Consolas, Monaco, monospace;
+      white-space: pre-wrap;
+    }
+
+    .ok {
+      color: var(--ok);
+    }
+
+    .warn {
+      color: var(--warn);
+    }
+
+    @media (max-width: 760px) {
+      main {
+        grid-template-columns: 1fr;
+      }
+
+      .stats {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>ICO Crowdsale dApp</h1>
+    <p>Connect a wallet, load a deployed MyCrowdsale contract, inspect the sale state, and buy ERC20 tokens with ETH through ethers.js.</p>
+  </header>
+
+  <main>
+    <section>
+      <h2>Wallet</h2>
+      <div class="row">
+        <button id="connect">Connect MetaMask</button>
+        <button id="refresh" class="secondary">Refresh</button>
+      </div>
+      <label for="account">Connected account</label>
+      <input id="account" readonly placeholder="Not connected">
+      <label for="network">Network</label>
+      <input id="network" readonly placeholder="Unknown">
+    </section>
+
+    <section>
+      <h2>Contract</h2>
+      <label for="crowdsaleAddress">Crowdsale address</label>
+      <input id="crowdsaleAddress" placeholder="0x...">
+      <div class="row" style="margin-top:12px">
+        <button id="load">Load Contract</button>
+      </div>
+    </section>
+
+    <section class="wide">
+      <h2>Sale State</h2>
+      <div class="stats">
+        <div class="stat"><span>Token address</span><strong id="tokenAddress">-</strong></div>
+        <div class="stat"><span>Token balance</span><strong id="tokenBalance">-</strong></div>
+        <div class="stat"><span>Rate</span><strong id="rate">-</strong></div>
+        <div class="stat"><span>Cap</span><strong id="cap">-</strong></div>
+        <div class="stat"><span>Wei raised</span><strong id="weiRaised">-</strong></div>
+        <div class="stat"><span>Has ended</span><strong id="hasEnded">-</strong></div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Buy Tokens</h2>
+      <label for="beneficiary">Beneficiary address</label>
+      <input id="beneficiary" placeholder="0x...">
+      <label for="ethAmount">ETH amount</label>
+      <input id="ethAmount" type="number" min="0" step="0.01" value="0.1">
+      <div class="row" style="margin-top:12px">
+        <button id="buy">Buy Tokens</button>
+      </div>
+    </section>
+
+    <section>
+      <h2>Transaction Log</h2>
+      <pre id="log">Waiting for wallet connection...</pre>
+    </section>
+  </main>
+
+  <script>
+    const crowdsaleAbi = [
+      'function token() view returns (address)',
+      'function rate() view returns (uint256)',
+      'function cap() view returns (uint256)',
+      'function weiRaised() view returns (uint256)',
+      'function hasEnded() view returns (bool)',
+      'function buyTokens(address beneficiary) payable'
+    ];
+
+    const tokenAbi = [
+      'function balanceOf(address owner) view returns (uint256)',
+      'function decimals() view returns (uint8)',
+      'function symbol() view returns (string)'
+    ];
+
+    let provider;
+    let signer;
+    let account;
+    let crowdsale;
+    let token;
+
+    const $ = (id) => document.getElementById(id);
+
+    function log(message) {
+      const time = new Date().toLocaleTimeString();
+      $('log').textContent += `\n[${time}] ${message}`;
+      $('log').scrollTop = $('log').scrollHeight;
+    }
+
+    function setText(id, value) {
+      $(id).textContent = value;
+    }
+
+    async function connect() {
+      if (!window.ethereum) {
+        $('log').textContent = 'MetaMask is not installed.';
+        return;
+      }
+
+      provider = new ethers.providers.Web3Provider(window.ethereum);
+      await provider.send('eth_requestAccounts', []);
+      signer = provider.getSigner();
+      account = await signer.getAddress();
+      const network = await provider.getNetwork();
+
+      $('account').value = account;
+      $('beneficiary').value = account;
+      $('network').value = `${network.name} (${network.chainId})`;
+      $('log').textContent = `Connected: ${account}`;
+    }
+
+    async function loadContract() {
+      if (!signer) {
+        await connect();
+      }
+
+      const address = $('crowdsaleAddress').value.trim();
+      if (!ethers.utils.isAddress(address)) {
+        log('Enter a valid crowdsale address.');
+        return;
+      }
+
+      localStorage.setItem('crowdsaleAddress', address);
+      crowdsale = new ethers.Contract(address, crowdsaleAbi, signer);
+      const tokenAddress = await crowdsale.token();
+      token = new ethers.Contract(tokenAddress, tokenAbi, signer);
+      setText('tokenAddress', tokenAddress);
+      await refresh();
+      log(`Loaded crowdsale ${address}`);
+    }
+
+    async function refresh() {
+      if (!crowdsale || !account) {
+        return;
+      }
+
+      const [rate, cap, weiRaised, ended, decimals, symbol, balance] = await Promise.all([
+        crowdsale.rate(),
+        crowdsale.cap(),
+        crowdsale.weiRaised(),
+        crowdsale.hasEnded(),
+        token.decimals(),
+        token.symbol(),
+        token.balanceOf(account)
+      ]);
+
+      setText('rate', rate.toString());
+      setText('cap', `${ethers.utils.formatEther(cap)} ETH`);
+      setText('weiRaised', `${weiRaised.toString()} wei (${ethers.utils.formatEther(weiRaised)} ETH)`);
+      setText('hasEnded', ended ? 'Yes' : 'No');
+      setText('tokenBalance', `${ethers.utils.formatUnits(balance, decimals)} ${symbol}`);
+    }
+
+    async function buyTokens() {
+      if (!crowdsale) {
+        await loadContract();
+      }
+
+      const beneficiary = $('beneficiary').value.trim();
+      const amount = $('ethAmount').value;
+      if (!ethers.utils.isAddress(beneficiary)) {
+        log('Enter a valid beneficiary address.');
+        return;
+      }
+
+      const tx = await crowdsale.buyTokens(beneficiary, {
+        value: ethers.utils.parseEther(amount)
+      });
+      log(`Sent transaction: ${tx.hash}`);
+      const receipt = await tx.wait();
+      log(`Mined in block ${receipt.blockNumber}. Gas used: ${receipt.gasUsed.toString()}`);
+      await refresh();
+    }
+
+    $('connect').addEventListener('click', connect);
+    $('load').addEventListener('click', loadContract);
+    $('refresh').addEventListener('click', refresh);
+    $('buy').addEventListener('click', buyTokens);
+
+    const saved = localStorage.getItem('crowdsaleAddress');
+    if (saved) {
+      $('crowdsaleAddress').value = saved;
+    }
+  </script>
+</body>
+</html>
